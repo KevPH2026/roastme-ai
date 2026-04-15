@@ -341,7 +341,7 @@ for pkg in ["playwright", "pillow"]:
 
 from playwright.sync_api import sync_playwright
 
-DATA = json.loads(base64.b64decode("""${btoa(unescape(encodeURIComponent(d)))}""".encode()).decode())
+DATA = json.loads(base64.urlsafe_b64decode("""${btoa(unescape(encodeURIComponent(d))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}""".encode()).decode())
 
 HTML = textwrap.dedent("""
 <!DOCTYPE html>
@@ -428,7 +428,7 @@ print("PNG generated: roastme.png")
         
         function updatePythonScript(data) {
             const d = JSON.stringify(data);
-            const b64 = btoa(unescape(encodeURIComponent(d)));
+            const b64 = btoa(unescape(encodeURIComponent(d))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
             const css = getCardCSS().replace(/`/g, '\\`');
             const html = getCardHTML(data).replace(/`/g, '\\`');
             const script = `import json, base64, textwrap, os, subprocess, sys
@@ -440,7 +440,7 @@ except ImportError:
     subprocess.check_call([sys.executable, "-m", "playwright", "install", "chromium"])
     from playwright.sync_api import sync_playwright
 
-DATA = json.loads(base64.b64decode("${b64}").decode())
+DATA = json.loads(base64.urlsafe_b64decode("${b64}").decode())
 
 HTML = textwrap.dedent(r'''
 <!DOCTYPE html>
@@ -483,7 +483,10 @@ print("PNG generated: " + os.path.abspath("roastme.png"))
         }
         if (params.get('data')) {
             try {
-                const decoded = decodeURIComponent(escape(atob(params.get('data'))));
+                const raw = params.get('data').replace(/-/g, '+').replace(/_/g, '/');
+                const pad = raw.length % 4;
+                const b64 = pad ? raw + '='.repeat(4 - pad) : raw;
+                const decoded = decodeURIComponent(escape(atob(b64)));
                 const data = JSON.parse(decoded);
                 document.getElementById('agent-payload').value = JSON.stringify({...defaultData, ...data}, null, 2);
                 fillCard({...defaultData, ...data});
